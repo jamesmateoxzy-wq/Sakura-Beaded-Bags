@@ -34,6 +34,11 @@ includes/        Reusable PHP files and local configuration (later)
 database/        SQL schema and database setup documentation
 docs/            Requirements, planning, and team workflow notes
 ```
+##System Access and Login
+
+The Sakura Beaded Bags system uses Google Sign-In for user authentication.
+
+Login Method: Authorized Google account.
 
 ## Team
 SCRUM MASTER
