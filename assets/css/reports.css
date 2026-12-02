@@ -44,6 +44,9 @@
 .reports-layout .rep-chart-label{display:block;height:16px;padding-top:5px;color:#9b858a;text-align:center;font-size:7px;line-height:1}
 .reports-layout .rep-compare-track{display:flex;width:32px;height:77px;flex:0 0 77px;align-items:flex-end;justify-content:center;gap:4px}
 .reports-layout .rep-compare-bar{width:13px;min-height:2px;border-radius:4px 4px 0 0}
+.reports-layout .rep-sales-bar,.reports-layout .rep-compare-bar{position:relative;cursor:help}
+.reports-layout .rep-sales-bar::before,.reports-layout .rep-compare-bar::before{position:absolute;top:-11px;right:-2px;bottom:0;left:-2px;min-height:24px;content:""}
+.reports-layout .rep-sales-bar:focus-visible,.reports-layout .rep-compare-bar:focus-visible{outline:2px solid #d9668b;outline-offset:3px}
 .reports-layout .rep-revenue-bar{background:#f7dce5}
 .reports-layout .rep-chart-column:last-child .rep-revenue-bar{background:#d9668b}
 .reports-layout .rep-expense-bar{background:#dcebfb}

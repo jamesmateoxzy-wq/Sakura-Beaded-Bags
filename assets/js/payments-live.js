@@ -22,9 +22,9 @@
   function setError(message) { $('paymentFormError').textContent = message || ''; $('paymentFormError').hidden = !message; }
   function orderFor(id) { return orders.find(item => String(item.rawId) === String(id)); }
   function balance(order) { return order ? cents(order.balance) : 0; }
-  function statusOf(payment) { return payment.status === 'Fully Paid' ? 'Fully Paid' : 'Partial'; }
+  function statusOf(payment) { return payment.status === 'Fully Paid' ? 'Fully Paid' : 'Partially Paid'; }
   function statusBadge(label) {
-    const color = label === 'Fully Paid' ? 'badge-green' : label === 'Partial' ? 'badge-amber' : 'badge-pink';
+    const color = label === 'Fully Paid' ? 'badge-green' : label === 'Partially Paid' ? 'badge-amber' : 'badge-pink';
     return '<span class="badge ' + color + '">' + esc(label) + '</span>';
   }
   async function request(method, payload) {
@@ -79,7 +79,7 @@
     const f = $('paymentFilter').value;
     return payments.filter(p => (f === 'all' ||
       (f === 'paid' ? p.paymentStatus === 'Successful' && p.status === 'Fully Paid' :
-      f === 'partial' ? p.paymentStatus === 'Successful' && p.status === 'Partial' :
+      f === 'partial' ? p.paymentStatus === 'Successful' && p.status === 'Partially Paid' :
       p.paymentStatus.toLowerCase() === f)) &&
       (!search || [p.id,p.orderId,p.customer,p.reference,p.method].join(' ').toLowerCase().includes(search)));
   }
@@ -94,7 +94,7 @@
         ? '<button type="button" class="btn btn-outline btn-sm" data-payment-status="Cancelled" data-payment-id="' + esc(p.rawId) + '">Void</button> ' +
           '<button type="button" class="btn btn-outline btn-sm" data-payment-status="Refunded" data-payment-id="' + esc(p.rawId) + '">Refund</button>'
         : '—';
-      return `<tr><td>${esc(p.id)}</td><td>${esc(p.orderId)}</td><td>${esc(p.customer)}</td><td>${peso(p.total)}</td><td>${peso(p.amount)}</td><td>${peso(p.balanceAfter)}</td><td>${esc(p.method)}</td><td>${esc(paymentDateTime(p.timestamp))}</td><td>${statusBadge(state)}</td><td><button type="button" class="btn btn-outline btn-sm" data-slip="${esc(p.id)}">View Slip</button> ${actions}</td></tr>`;
+      return `<tr><td>${esc(p.id)}</td><td>${esc(p.orderId)}</td><td>${esc(p.customer)}</td><td>${peso(p.dueBeforePayment)}</td><td>${peso(p.amount)}</td><td>${peso(p.balanceAfter)}</td><td>${esc(p.method)}</td><td>${esc(paymentDateTime(p.timestamp))}</td><td>${statusBadge(state)}</td><td><button type="button" class="btn btn-outline btn-sm" data-slip="${esc(p.id)}">View Slip</button> ${actions}</td></tr>`;
     }).join('');
     $('paymentEmpty').hidden = rows.length > 0;
     $('paymentEmpty').textContent = payments.length ? 'No payments match your search or filter.' : 'No payment records yet.';
@@ -115,12 +115,15 @@
       timestampPart(p.timestamp, {hour:'numeric', minute:'2-digit', second:'2-digit', hour12:true}) + ' PHT';
     $('slipReference').textContent = p.reference || '—';
     $('slipTotal').textContent = peso(p.total);
+    $('slipDueBeforePayment').textContent = peso(p.dueBeforePayment);
+    $('slipPreviouslyPaid').textContent = peso(p.previouslyPaid);
     $('slipPaid').textContent = peso(p.amount);
-    $('slipBalance').textContent = peso(p.balanceAfter);
+    $('slipPaidToDate').textContent = peso(p.paidToDate);
+    $('slipBalance').textContent = peso(p.nextAmountToPay);
     $('slipNote').textContent = p.paymentStatus === 'Refunded' ? 'This payment was fully refunded and is excluded from sales.' :
       Number(p.refundedAmount || 0) > 0 ? 'Partial refund of ' + peso(p.refundedAmount) + '. Net amount received: ' + peso(p.amount) + '.' :
       p.paymentStatus === 'Cancelled' ? 'This payment was voided and is excluded from sales.' :
-      p.balanceAfter <= 0 ? 'Order balance fully paid.' : 'Partial payment. Remaining balance: ' + peso(p.balanceAfter);
+      p.nextAmountToPay <= 0 ? 'Order balance fully paid.' : 'Next amount to pay: ' + peso(p.nextAmountToPay);
     if ($('slipDisclaimer')) $('slipDisclaimer').hidden = true;
   }
   function updateReference() {
@@ -169,8 +172,9 @@
     notify('Payment status was updated, but payments could not refresh: '+error.message);
   }));
   $('paymentOrder').addEventListener('change', updateBalanceHint);
+  $('paymentOrder').addEventListener('input', updateBalanceHint);
   $('paymentMethod').addEventListener('change',updateReference);
-  $('recordPaymentShortcut').addEventListener('click',()=>{setError('');Sakura.openModal('recordPaymentModal');});
+  $('recordPaymentShortcut').addEventListener('click',()=>{setError('');$('paymentAmount').value='';updateBalanceHint();Sakura.openModal('recordPaymentModal');});
   $('printSlip').addEventListener('click',()=>{if(chosenSlip)window.print();});
   $('recordPaymentForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -204,6 +208,7 @@
       const wanted=params.get('order') || '';
       const option=Array.from($('paymentOrder').options).find(o=>o.value===wanted || o.textContent.startsWith(wanted+' '));
       if(option) $('paymentOrder').value=option.value;
+      $('paymentAmount').value='';
       updateBalanceHint();
       Sakura.openModal('recordPaymentModal');
     }

@@ -176,3 +176,19 @@
   .inventory-layout .inv-field-row{gap:8px}
   .inventory-layout .inv-dialog-foot .btn{min-width:68px}
 }
+
+.inventory-layout .inv-remove-dialog{max-width:560px;min-height:0}
+.inventory-layout .inv-remove-alert{display:flex;align-items:flex-start;gap:10px;margin-bottom:15px;padding:12px 14px;border:1px solid #efd4b6;border-radius:10px;background:#fffaf0;color:#775b41;font-size:13px;line-height:1.55}
+.inventory-layout .inv-remove-alert .icon{width:17px;height:17px;flex:0 0 auto;margin-top:1px;color:#b47a3c}
+.inventory-layout .inv-remove-subheading{margin-bottom:8px;font-size:13px;font-weight:600}
+.inventory-layout .inv-remove-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px;border-radius:12px;background:var(--pink-50)}
+.inventory-layout .inv-remove-summary div{min-width:0}
+.inventory-layout .inv-remove-summary small{display:block;color:var(--muted);font-size:12px}
+.inventory-layout .inv-remove-summary strong{display:block;margin-top:3px;overflow-wrap:anywhere;font-size:13px;font-weight:600}
+.inventory-layout .inv-remove-dialog .modal-foot>span{font-size:12px}
+.inventory-layout #invRemoveConfirm:disabled,.inventory-layout #invRemoveCancel:disabled,.inventory-layout #invRemoveClose:disabled{opacity:.54;cursor:not-allowed}
+@media(max-width:560px){
+  .inventory-layout .inv-remove-summary{gap:9px;padding:12px}
+  .inventory-layout .inv-remove-summary strong{font-size:12px}
+  .inventory-layout .inv-remove-dialog .modal-foot>span{display:none}
+}

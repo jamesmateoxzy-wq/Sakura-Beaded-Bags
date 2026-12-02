@@ -73,7 +73,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <select class="select pay-filter" id="paymentFilter" aria-label="Filter transactions by status">
                     <option value="all">All statuses</option>
                     <option value="paid">Fully Paid</option>
-                    <option value="partial">Partial</option>
+                    <option value="partial">Partially Paid</option>
                     <option value="cancelled">Cancelled</option>
                     <option value="refunded">Refunded</option>
                 </select>
@@ -162,9 +162,12 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
                 <div class="pay-slip-summary">
-                    <div><small>Order total</small><strong id="slipTotal"></strong></div>
-                    <div><small>Amount received</small><strong id="slipPaid"></strong></div>
-                    <div><small>Balance after payment</small><strong id="slipBalance"></strong></div>
+                    <div><small>Original order total</small><strong id="slipTotal"></strong></div>
+                    <div><small>Total due before payment</small><strong id="slipDueBeforePayment"></strong></div>
+                    <div><small>Previously paid</small><strong id="slipPreviouslyPaid"></strong></div>
+                    <div><small>This payment</small><strong id="slipPaid"></strong></div>
+                    <div><small>Total paid to date</small><strong id="slipPaidToDate"></strong></div>
+                    <div class="pay-slip-next-amount"><small>Next amount to pay</small><strong id="slipBalance"></strong></div>
                 </div>
                 <p class="pay-slip-note" id="slipNote"></p>
                 <p class="pay-slip-disclaimer" id="slipDisclaimer" <?= $isDemo ? '' : 'hidden' ?>>DEMO ONLY &middot; Not a valid receipt or proof of payment.</p>

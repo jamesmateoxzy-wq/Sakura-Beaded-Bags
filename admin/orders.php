@@ -61,10 +61,12 @@ require_once __DIR__ . '/../includes/header.php';
         <button type="button" class="icon-btn" data-close-modal="ordCreateModal" aria-label="Close"><?= icon('x') ?></button>
       </div>
       <form id="ordCreateForm">
+        <input type="hidden" id="ordCustomerId">
         <div class="modal-body order-create-body">
           <div class="order-create-grid order-create-top">
             <div class="order-field"><label for="ordId">Order ID · auto</label><input class="input" id="ordId" readonly value="ORD-001"></div>
-            <div class="order-field"><label for="ordCustomer">Customer *</label><div class="order-control"><input class="input" id="ordCustomer" maxlength="90" required><button type="button" class="mini-edit" data-focus="ordCustomer" aria-label="Edit customer"><?= icon('edit') ?></button></div></div>
+            <div class="order-field"><label for="ordCustomer">Customer *</label><div class="order-control"><input class="input" id="ordCustomer" maxlength="90" autocomplete="name" required><button type="button" class="mini-edit" data-focus="ordCustomer" aria-label="Edit customer"><?= icon('edit') ?></button></div></div>
+            <div class="order-field"><label for="ordPhone">Contact Number *</label><div class="order-control"><input class="input" id="ordPhone" type="tel" maxlength="30" autocomplete="tel" required><button type="button" class="mini-edit" data-focus="ordPhone" aria-label="Edit contact number"><?= icon('edit') ?></button></div></div>
             <div class="order-field"><label for="ordAddress">Address *</label><div class="order-control"><input class="input" id="ordAddress" maxlength="160" required><button type="button" class="mini-edit" data-focus="ordAddress" aria-label="Edit address"><?= icon('edit') ?></button></div></div>
           </div>
           <div class="order-create-grid order-create-middle">
@@ -133,7 +135,7 @@ require_once __DIR__ . '/../includes/header.php';
       </div>
       <div class="modal-body order-detail-body">
         <input type="hidden" id="ordDetailId">
-        <div class="order-customer-block"><h3 id="ordDetailCustomer"></h3><p id="ordDetailAddress"></p></div>
+        <div class="order-customer-block"><h3 id="ordDetailCustomer"></h3><p id="ordDetailPhone"></p><p id="ordDetailAddress"></p></div>
         <div class="order-detail-dates"><div><small>Created date</small><strong id="ordDetailDate"></strong></div><div><small>Created time</small><strong id="ordDetailTime"></strong></div><div><small>Delivery date</small><strong id="ordDetailDueDate"></strong></div></div>
         <form id="ordPriorityForm" class="order-priority-field order-priority-edit" hidden>
           <div class="order-field">
@@ -151,7 +153,11 @@ require_once __DIR__ . '/../includes/header.php';
           <div class="order-detail-status"><span id="ordDetailProduction" class="badge badge-amber"></span><span id="ordDetailDelivery" class="badge badge-blue"></span><button type="button" class="order-view-bom" id="ordViewBom">View BOM</button></div>
           <div class="order-detail-bom" id="ordDetailBom" hidden></div>
         </div>
-        <div class="order-detail-total"><span>Total</span><strong id="ordDetailTotal">₱0</strong></div>
+        <div class="order-detail-total"><span>Original bill</span><strong id="ordDetailTotal">₱0</strong></div>
+        <div class="order-detail-balance" aria-label="Payment summary">
+          <div><span>Payments received</span><strong id="ordDetailPaid">₱0</strong></div>
+          <div><span>Remaining balance</span><strong id="ordDetailBalance">₱0</strong></div>
+        </div>
         <span id="ordDetailPayment" class="badge badge-green"></span>
       </div>
       <div class="modal-foot order-detail-foot"><div><button type="button" class="btn btn-outline" id="ordShip" hidden>Shipped</button><button type="button" class="btn btn-outline order-cancel-btn" id="ordCancel">Cancel Order</button><button type="button" class="btn btn-outline" id="ordArchive">Archive</button></div><button type="button" class="btn btn-primary" data-close-modal="ordDetailModal">Close</button></div>

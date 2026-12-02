@@ -222,5 +222,33 @@ require_once __DIR__ . '/../includes/header.php';
       </form>
     </div>
   </div>
+  <div class="modal-overlay inv-overlay" id="invRemoveModal" role="dialog" aria-modal="true" aria-labelledby="invRemoveTitle">
+    <section class="modal inv-dialog inv-remove-dialog">
+      <div class="modal-head inv-dialog-head">
+        <div><h2 id="invRemoveTitle">Remove Material</h2><p>Confirm removal from active inventory.</p></div>
+        <button type="button" class="icon-btn" id="invRemoveClose" data-close-modal="invRemoveModal" aria-label="Close"><?= icon('x') ?></button>
+      </div>
+      <form id="invRemoveForm" novalidate>
+        <div class="modal-body inv-dialog-body">
+          <div class="inv-remove-alert"><?= icon('alert') ?><span>Are you sure you want to remove this material from active inventory? This action will update your available inventory records. Existing product recipes, order history, and inventory movements will be preserved.</span></div>
+          <h3 class="inv-remove-subheading">Material Information</h3>
+          <div class="inv-remove-summary">
+            <div><small>Material Name</small><strong id="invRemoveName">—</strong></div>
+            <div><small>Current Stock</small><strong id="invRemoveStock">—</strong></div>
+            <div><small>Unit of Measurement</small><strong id="invRemoveUnit">—</strong></div>
+            <div><small>Material ID</small><strong id="invRemoveId">—</strong></div>
+          </div>
+          <p class="inv-dialog-error" id="invRemoveError" role="alert" hidden></p>
+        </div>
+        <div class="modal-foot inv-dialog-foot">
+          <span>Only this material's active inventory record will be removed.</span>
+          <div>
+            <button type="button" class="btn inv-cancel-button" id="invRemoveCancel" data-close-modal="invRemoveModal">Cancel</button>
+            <button type="submit" class="btn btn-primary inv-save-button" id="invRemoveConfirm"><span id="invRemoveConfirmLabel">Confirm Remove</span></button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </div>
 </section>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

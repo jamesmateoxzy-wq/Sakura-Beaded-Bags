@@ -58,6 +58,11 @@ function pay_date(mixed $v): string {
     }
     return $v;
 }
+function pay_order_status(string $status): string {
+    if ($status === 'Paid') return 'Fully Paid';
+    if ($status === 'Partial') return 'Partially Paid';
+    return $status;
+}
 function pay_key(mixed $v): string {
     if (!is_string($v) || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/iD', $v)) {
         throw new InvalidArgumentException('Invalid payment request. Reload this page and try again.');
@@ -97,7 +102,8 @@ function pay_read(PDO $pdo): void {
             'dueDate' => (string)($r['due_date'] ?? ''),
             'total' => (float)$r['order_total'], 'paid' => (float)$r['amount_paid'],
             'balance' => (float)$r['balance_due'], 'status' => (string)$r['production_status'],
-            'paymentStatus' => (string)$r['payment_status'], 'archived' => $r['archived_at'] !== null,
+            'paymentStatus' => pay_order_status((string)$r['payment_status']),
+            'archived' => $r['archived_at'] !== null,
         ];
         $orders[] = $item; $byOrder[$id] = $item;
         if ($item['status'] !== 'Cancelled') {
@@ -127,26 +133,33 @@ function pay_read(PDO $pdo): void {
             ? $grossCents
             : min($grossCents, pay_cents($r['refunded_amount']));
         $netCents = max(0, $grossCents - $refundedCents);
+        $paidBefore = $running[$oid] ?? 0;
         if ($paymentStatus === 'Successful' && $order['status'] !== 'Cancelled') {
-            $running[$oid] = ($running[$oid] ?? 0) + $netCents;
+            $running[$oid] = $paidBefore + $netCents;
         }
+        $paidToDate = $running[$oid] ?? $paidBefore;
+        $dueBeforePayment = $order['status'] === 'Cancelled'
+            ? 0
+            : max(0, pay_cents($order['total']) - $paidBefore);
         $balanceAfter = $order['status'] === 'Cancelled'
             ? 0
-            : max(0, pay_cents($order['total']) - ($running[$oid] ?? 0));
+            : max(0, pay_cents($order['total']) - $paidToDate);
         $payments[] = [
             'id' => pay_code((int)$r['payment_id'],'SLP'), 'rawId' => (int)$r['payment_id'],
             'orderId' => $order['id'], 'customer' => $order['customer'],
             'total' => $order['total'], 'orderPaid' => $order['paid'],
+            'dueBeforePayment' => $dueBeforePayment / 100,
             'amount' => $netCents / 100, 'originalAmount' => $grossCents / 100,
+            'previouslyPaid' => $paidBefore / 100, 'paidToDate' => $paidToDate / 100,
             'refundedAmount' => $refundedCents / 100,
             'refundableAmount' => max(0, $grossCents - $refundedCents) / 100,
-            'balanceAfter' => $balanceAfter / 100,
+            'balanceAfter' => $balanceAfter / 100, 'nextAmountToPay' => $balanceAfter / 100,
             'method' => (string)$r['payment_method'],
             'reference' => (string)($r['reference_number'] ?? ''),
             'date' => $paymentDate->setTimezone(new DateTimeZone('Asia/Manila'))->format('Y-m-d'),
             'timestamp' => $paymentDate->format(DateTimeInterface::ATOM),
             'paymentStatus' => $paymentStatus,
-            'status' => $balanceAfter === 0 ? 'Fully Paid' : 'Partial',
+            'status' => $balanceAfter === 0 ? 'Fully Paid' : 'Partially Paid',
         ];
     }
     usort($payments, static fn($a,$b) => $b['rawId'] <=> $a['rawId']);
@@ -194,22 +207,18 @@ function pay_create(PDO $pdo, array $data): array {
     $order = $lock->fetch(PDO::FETCH_ASSOC);
     if (!$order) throw new InvalidArgumentException('Order does not exist.');
     if ($order['production_status'] === 'Cancelled') throw new InvalidArgumentException('Cannot accept payment for a cancelled order.');
-    $totalStmt = $pdo->prepare('SELECT COALESCE(SUM(quantity * unit_price), 0) FROM order_items WHERE order_id = ?');
-    $totalStmt->execute([$orderId]);
-    $total = pay_cents((string)$totalStmt->fetchColumn());
+    $balanceStmt = $pdo->prepare('SELECT order_total, amount_paid
+        FROM v_order_balances WHERE order_id = ?');
+    $balanceStmt->execute([$orderId]);
+    $balance = $balanceStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$balance) throw new InvalidArgumentException('Order does not have a billable balance.');
+    $total = pay_cents((string)$balance['order_total']);
     if ($total <= 0) throw new InvalidArgumentException('The order has no billable items.');
-    $paidStmt = $pdo->prepare("SELECT COALESCE(SUM(p.amount - COALESCE(refunds.refunded_amount, 0)), 0)
-        FROM payments AS p
-        LEFT JOIN (
-            SELECT payment_id, SUM(amount) AS refunded_amount
-            FROM payment_refunds GROUP BY payment_id
-        ) AS refunds ON refunds.payment_id = p.payment_id
-        WHERE p.order_id = ? AND p.payment_status = 'Successful'");
-    $paidStmt->execute([$orderId]);
-    $paid = pay_cents((string)$paidStmt->fetchColumn());
+    $paid = pay_cents((string)$balance['amount_paid']);
+    $remaining = max(0, $total - $paid);
     $cents = pay_cents($amount);
-    if ($cents > $total - $paid) {
-        throw new InvalidArgumentException('Payment exceeds remaining balance of ₱' . number_format(($total-$paid) / 100, 2));
+    if ($cents > $remaining) {
+        throw new InvalidArgumentException('Payment exceeds remaining balance of ₱' . number_format($remaining / 100, 2));
     }
     if ($reference !== '') {
         $dup = $pdo->prepare('SELECT payment_id FROM payments WHERE payment_method = ? AND reference_number = ? LIMIT 1');
@@ -224,7 +233,7 @@ function pay_create(PDO $pdo, array $data): array {
     $mark->execute([$paymentId, $key]);
     $pdo->commit();
     return ['ok' => true, 'paymentId' => pay_code($paymentId,'SLP'), 'duplicate' => false,
-        'balance' => ($total - $paid - $cents) / 100, 'message' => 'Payment saved successfully.'];
+        'balance' => ($remaining - $cents) / 100, 'message' => 'Payment saved successfully.'];
 }
 
 function pay_create_refund(PDO $pdo, array $data): array {

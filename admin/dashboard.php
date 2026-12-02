@@ -151,14 +151,27 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="chart">
       <div class="chart-axis"><span><?= $k($chartMax) ?></span><span><?= $k($chartMax / 2) ?></span><span>₱0</span></div>
       <div class="chart-bars">
-        <?php $last = array_key_last($monthlySales); foreach ($monthlySales as $label => $value): ?>
+        <?php
+          $last = array_key_last($monthlySales);
+          $chartStart = (new DateTimeImmutable($month . '-01'))->modify('-5 months');
+          $chartIndex = 0;
+          foreach ($monthlySales as $label => $value):
+            $tooltipMonth = $chartStart->modify('+' . $chartIndex . ' months')->format('F Y');
+            $tooltipValue = '₱' . number_format((float)$value, 2, '.', ',');
+        ?>
           <div class="bar-col">
             <div class="bar <?= $label === $last ? 'is-current' : '' ?>"
                  style="--h: <?= round($value / $chartMax * 100, 1) ?>%"
-                 title="<?= e($label) ?>: <?= peso($value) ?>"></div>
+                 data-chart-tooltip
+                 data-tooltip-period-label="Month"
+                 data-tooltip-period="<?= e($tooltipMonth) ?>"
+                 data-tooltip-series="Sales"
+                 data-tooltip-value="<?= e($tooltipValue) ?>"
+                 aria-label="<?= e($tooltipMonth . ' sales: ' . $tooltipValue) ?>"
+                 tabindex="0"></div>
             <span><?= e($label) ?></span>
           </div>
-        <?php endforeach; ?>
+        <?php $chartIndex++; endforeach; ?>
       </div>
     </div>
     <?php if (array_sum($monthlySales) === 0): ?>
@@ -181,4 +194,5 @@ require_once __DIR__ . '/../includes/header.php';
 
 </div>
 
+<script src="<?= e(sbb_asset_url('js/chart-tooltips.js')) ?>"></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

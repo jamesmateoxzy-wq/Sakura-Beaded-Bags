@@ -47,9 +47,12 @@ This folder contains the **structure-only** MySQL/MariaDB schema for the SBB int
 
 - `scripts/migrate_product_catalog.php`
 - `scripts/migrate_order_requests.php`
+- `scripts/migrate_rush_orders.php`
 - `scripts/migrate_payment_requests.php`
 - `scripts/migrate_sales_soft_deletion.php`
 - `scripts/migrate_partial_refunds.php`
+
+The rush-order migration adds `customer_orders.is_rush` with Standard (`0`) as the default for existing orders. Preview it with `php scripts/migrate_rush_orders.php`; after backing up, apply it with `php scripts/migrate_rush_orders.php --apply`.
 
 The sales/soft-deletion migration adds `payments.payment_status` (existing payment rows default to `Successful`), adds `materials.is_active` (existing materials remain active), and updates `v_order_balances` to count only successful payments. Preview it with `php scripts/migrate_sales_soft_deletion.php`; apply it only after backing up with `php scripts/migrate_sales_soft_deletion.php --apply`. The script is re-runnable and does not delete records.
 

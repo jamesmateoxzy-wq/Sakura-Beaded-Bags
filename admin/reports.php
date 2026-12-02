@@ -146,4 +146,5 @@ require_once __DIR__ . '/../includes/header.php';
     <p class="rep-ledger-note">Sales are based on successful payments for non-cancelled orders. Refunded and cancelled payments are excluded. This ledger is a payment record, not audited financial statements.</p>
   </section>
 </section>
+<script src="<?= e(sbb_asset_url('js/chart-tooltips.js')) ?>"></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

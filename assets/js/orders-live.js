@@ -7,6 +7,7 @@
   var api = 'api/orders.php';
   var products = [];
   var orders = [];
+  var customers = [];
   var csrf = '';
   var activeGroup = 'all';
   var activeOrderId = '';
@@ -57,9 +58,9 @@
   }
   function deliveryLabel(s) { return s === 'In Transit' ? 'Shipped' : s; }
   function badgeClass(s) {
-    return ['Completed','Delivered','Paid'].includes(s) ? 'badge-green' :
+    return ['Completed','Delivered','Paid','Fully Paid'].includes(s) ? 'badge-green' :
       ['Pending','Not Scheduled','Unpaid'].includes(s) ? 'badge-amber' :
-      ['In Production','Ready','For Delivery','In Transit','Shipped','Partial'].includes(s) ? 'badge-blue' : 'badge-pink';
+      ['In Production','Ready','For Delivery','In Transit','Shipped','Partial','Partially Paid'].includes(s) ? 'badge-blue' : 'badge-pink';
   }
   function badge(s) { return '<span class="badge ' + badgeClass(s) + '">' + esc(s) + '</span>'; }
   function product() {
@@ -67,6 +68,10 @@
   }
   function orderQty() { return Number($('ordQty').value); }
   function formatId(n) { return String(n).padStart(3, '0'); }
+  function validPhilippineMobile(value) {
+    var raw = String(value || '').trim();
+    return /^[0-9+\s-]+$/.test(raw) && /^(09\d{9}|\+639\d{9})$/.test(raw.replace(/[\s-]+/g, ''));
+  }
 
   async function fetchJSON(url, options) {
     var response = await fetch(url, Object.assign({credentials:'same-origin', cache:'no-store'}, options || {}));
@@ -80,6 +85,7 @@
     var data = await fetchJSON(api);
     products = data.products || [];
     orders = data.orders || [];
+    customers = data.customers || [];
     csrf = data.csrf || '';
     renderProducts();
     renderOrders();
@@ -102,6 +108,21 @@
     }).join('');
     if (products.some(function (p) { return String(p.id) === selected; })) $('ordProduct').value = selected;
     syncProduct();
+  }
+  function normalizedCustomerName(value) { return String(value || '').trim().toLowerCase(); }
+  function syncCustomerContact() {
+    var previousId = $('ordCustomerId').value;
+    var name = normalizedCustomerName($('ordCustomer').value);
+    var customer = customers.find(function (entry) {
+      return normalizedCustomerName(entry.name) === name;
+    });
+    if (!customer) {
+      $('ordCustomerId').value = '';
+      if (previousId) $('ordPhone').value = '';
+      return;
+    }
+    $('ordCustomerId').value = String(customer.rawId);
+    if (previousId !== String(customer.rawId)) $('ordPhone').value = customer.phone || '';
   }
   function syncProduct() {
     var p = product();
@@ -138,6 +159,8 @@
     $('ordRushHint').hidden = true;
     $('ordId').value = orderNumber(orders.reduce(function (max, o) { return Math.max(max, Number(o.rawId) || 0); }, 0) + 1) + ' (preview)';
     $('ordCustomer').value = '';
+    $('ordCustomerId').value = '';
+    $('ordPhone').value = '';
     $('ordAddress').value = '';
     $('ordNotes').value = '';
     $('ordQty').value = '1';
@@ -229,6 +252,7 @@
     $('ordEditPriority').value = o.isRush ? '1' : '0';
     $('ordSavePriority').disabled = busy;
     $('ordDetailCustomer').textContent = o.customer;
+    $('ordDetailPhone').textContent = o.phone ? 'Contact: ' + o.phone : 'Contact number not provided';
     $('ordDetailAddress').textContent = o.address || 'Address not provided';
     $('ordDetailDate').textContent = timestampText(o.createdAt, {year:'numeric', month:'long', day:'numeric'});
     $('ordDetailTime').textContent = timestampText(o.createdAt, {hour:'numeric', minute:'2-digit', second:'2-digit', hour12:true}) + ' PHT';
@@ -237,6 +261,8 @@
     $('ordDetailProduct').textContent = itemSummary(o);
     $('ordDetailItemPrice').textContent = money(o.total);
     $('ordDetailTotal').textContent = money(o.total);
+    $('ordDetailPaid').textContent = money(o.paid);
+    $('ordDetailBalance').textContent = money(o.balance);
     $('ordDetailProduction').textContent = o.status;
     $('ordDetailProduction').className = 'badge ' + badgeClass(o.status);
     $('ordDetailPayment').textContent = o.payment;
@@ -447,6 +473,8 @@
     }
   });
   $('ordProduct').addEventListener('change', syncProduct);
+  $('ordCustomer').addEventListener('input', syncCustomerContact);
+  $('ordCustomer').addEventListener('change', syncCustomerContact);
   $('ordQty').addEventListener('input', renderBom);
   $('ordSearch').addEventListener('input', renderOrders);
   $('ordFilter').addEventListener('change', renderOrders);
@@ -469,14 +497,21 @@
     var p = product();
     var qty = orderQty();
     var date = dueDateISO($('ordDueDate').value);
+    syncCustomerContact();
+    var customerId = $('ordCustomerId').value;
+    var phone = $('ordPhone').value.trim();
     if (!p || !Number.isInteger(qty) || qty < 1 || qty > 1000 || !date ||
         !$('ordCustomer').value.trim() || !$('ordAddress').value.trim()) {
       warn('Complete all required fields. Use a valid delivery date and a quantity from 1 to 1,000.'); return;
+    }
+    if (!validPhilippineMobile(phone)) {
+      warn('Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX).'); return;
     }
     var short = p.materials.find(function (m) { return m.qty * qty > m.stock + 0.00001; });
     if (short) { warn('Not enough ' + short.name + ' in inventory.'); return; }
     var payload = {
       action:'create_order', customer:$('ordCustomer').value.trim(),
+      customerId:customerId || null, phone:phone,
       address:$('ordAddress').value.trim(), productId:p.id, quantity:qty,
       dueDate:date, notes:$('ordNotes').value.trim(), requestKey:requestKey,
       isRush:Number($('ordPriority').value)

@@ -36,6 +36,22 @@ function ord_str(mixed $v, string $label, int $max): string {
     if ($v === '' || $length > $max) throw new InvalidArgumentException("$label must be 1 to $max characters.");
     return $v;
 }
+function ord_name_key(string $value): string {
+    $value = trim($value);
+    return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
+}
+function ord_phone(mixed $value): string {
+    if (!is_string($value)) throw new InvalidArgumentException('Enter a valid Philippine mobile number.');
+    $value = trim($value);
+    if ($value === '' || !preg_match('/^[0-9+\s-]+$/D', $value)) {
+        throw new InvalidArgumentException('Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX).');
+    }
+    $normalized = preg_replace('/[\s-]+/', '', $value);
+    if (!is_string($normalized) || !preg_match('/^(?:09[0-9]{9}|\+639[0-9]{9})$/D', $normalized)) {
+        throw new InvalidArgumentException('Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX).');
+    }
+    return $normalized;
+}
 function ord_date(mixed $v): string {
     if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $v)) throw new InvalidArgumentException('Enter a valid due date.');
     $tz = new DateTimeZone('Asia/Manila');
@@ -54,6 +70,11 @@ function ord_key(mixed $v): string {
 function ord_priority(mixed $value): int {
     if (!in_array($value, [0, 1], true)) throw new InvalidArgumentException('Choose Standard or Rush Order.');
     return $value;
+}
+function ord_payment_status(string $status): string {
+    if ($status === 'Paid') return 'Fully Paid';
+    if ($status === 'Partial') return 'Partially Paid';
+    return $status;
 }
 function ord_csrf(): string {
     if (empty($_SESSION['sbb_orders_csrf'])) $_SESSION['sbb_orders_csrf'] = bin2hex(random_bytes(32));
@@ -120,7 +141,7 @@ function ord_get(PDO $pdo): void {
     $orders = [];
     $rows = $pdo->query("SELECT o.order_id, o.order_date, o.due_date,
             o.production_status, o.delivery_status, o.delivery_address, o.notes, o.archived_at, o.is_rush,
-            c.customer_id, c.full_name,
+            c.customer_id, c.full_name, c.phone,
             b.order_total, b.amount_paid, b.balance_due, b.payment_status
         FROM customer_orders o
         JOIN customers c ON c.customer_id = o.customer_id
@@ -139,13 +160,14 @@ function ord_get(PDO $pdo): void {
         $orders[$id] = [
             'id' => sprintf('ORD-%03d', $id), 'rawId' => $id,
             'customer' => $r['full_name'], 'customerId' => sprintf('CUST-%03d', (int) $r['customer_id']),
+            'phone' => (string) ($r['phone'] ?? ''),
             'address' => (string) ($r['delivery_address'] ?? ''),
             'notes' => (string) ($r['notes'] ?? ''),
             'createdAt' => $createdAt->format(DateTimeInterface::ATOM),
             'date' => $createdAt->setTimezone(new DateTimeZone('Asia/Manila'))->format('Y-m-d'),
             'dueDate' => $r['due_date'], 'isRush' => (bool) $r['is_rush'],
             'status' => $r['production_status'], 'delivery' => $r['delivery_status'],
-            'payment' => $r['payment_status'],
+            'payment' => ord_payment_status((string)$r['payment_status']),
             'total' => (float) $r['order_total'], 'paid' => (float) $r['amount_paid'],
             'balance' => (float) $r['balance_due'], 'archived' => $r['archived_at'] !== null,
             'items' => [], 'materials' => [],
@@ -181,8 +203,19 @@ function ord_get(PDO $pdo): void {
             ];
         }
     }
+    $customers = [];
+    foreach ($pdo->query('SELECT customer_id, full_name, phone FROM customers ORDER BY customer_id DESC')->fetchAll() as $row) {
+        $customerId = (int) $row['customer_id'];
+        $customers[] = [
+            'rawId' => $customerId,
+            'id' => sprintf('CUST-%03d', $customerId),
+            'name' => (string) $row['full_name'],
+            'phone' => (string) ($row['phone'] ?? ''),
+        ];
+    }
     ord_out([
         'ok' => true, 'products' => array_values($products), 'orders' => array_values($orders),
+        'customers' => $customers,
         'counts' => ['products' => count($products), 'orders' => count($orders)],
         'csrf' => ord_csrf(),
         'stockPolicy' => 'Material quantities are deducted at order submission, restored only when a pending order is cancelled.',
@@ -191,7 +224,12 @@ function ord_get(PDO $pdo): void {
 
 function ord_create(PDO $pdo, array $data): array {
     $customer = ord_str($data['customer'] ?? null, 'Customer name', 120);
+    $phone = ord_phone($data['phone'] ?? null);
     $address = ord_str($data['address'] ?? null, 'Delivery address', 1000);
+    $selectedCustomerId = null;
+    if (isset($data['customerId']) && $data['customerId'] !== '') {
+        $selectedCustomerId = ord_id($data['customerId'], 'customer');
+    }
     $productId = ord_id($data['productId'] ?? null, 'product');
     $qty = ord_id($data['quantity'] ?? null, 'quantity');
     if ($qty > 1000) throw new InvalidArgumentException('Maximum order quantity is 1,000 bags.');
@@ -213,6 +251,15 @@ function ord_create(PDO $pdo, array $data): array {
         $pdo->commit();
         return ['ok' => true, 'orderId' => sprintf('ORD-%03d', (int) $existingId),
             'message' => 'This order was already saved. No additional stock was deducted.', 'duplicate' => true];
+    }
+
+    if ($selectedCustomerId !== null) {
+        $stmt = $pdo->prepare('SELECT full_name FROM customers WHERE customer_id = ? FOR UPDATE');
+        $stmt->execute([$selectedCustomerId]);
+        $existingCustomer = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$existingCustomer || ord_name_key((string) $existingCustomer['full_name']) !== ord_name_key($customer)) {
+            throw new InvalidArgumentException('Selected customer could not be verified. Select the customer again.');
+        }
     }
 
     $stmt = $pdo->prepare('SELECT product_id, product_name, selling_price, labor_cost, packaging_cost, other_cost, is_active
@@ -252,9 +299,15 @@ function ord_create(PDO $pdo, array $data): array {
     $unitPrice = number_format((float) $product['selling_price'], 2, '.', '');
     $unitCostStr = number_format($unitCost, 2, '.', '');
 
-    $stmt = $pdo->prepare('INSERT INTO customers (full_name, delivery_address) VALUES (?, ?)');
-    $stmt->execute([$customer, $address]);
-    $customerId = (int) $pdo->lastInsertId();
+    if ($selectedCustomerId === null) {
+        $stmt = $pdo->prepare('INSERT INTO customers (full_name, phone, delivery_address) VALUES (?, ?, ?)');
+        $stmt->execute([$customer, $phone, $address]);
+        $customerId = (int) $pdo->lastInsertId();
+    } else {
+        $stmt = $pdo->prepare('UPDATE customers SET phone = ? WHERE customer_id = ?');
+        $stmt->execute([$phone, $selectedCustomerId]);
+        $customerId = $selectedCustomerId;
+    }
     $stmt = $pdo->prepare("INSERT INTO customer_orders
             (customer_id, due_date, production_status, delivery_status, delivery_address, notes, is_rush)
         VALUES (?, ?, 'Pending', 'Not Scheduled', ?, ?, ?)");

@@ -16,12 +16,15 @@ window.Sakura = (function () {
   }
 
   // ----- toast -----
-  function toast(message) {
+  function toast(message, type) {
     var wrap = document.getElementById('toastWrap');
     if (!wrap) return;
+    var isError = type === 'error';
     var el = document.createElement('div');
-    el.className = 'toast';
-    el.innerHTML = '<svg class="icon" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>';
+    el.className = 'toast' + (isError ? ' toast-error' : '');
+    el.innerHTML = isError
+      ? '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>'
+      : '<svg class="icon" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>';
     el.appendChild(document.createTextNode(message));
     wrap.appendChild(el);
     setTimeout(function () { el.remove(); }, 3200);

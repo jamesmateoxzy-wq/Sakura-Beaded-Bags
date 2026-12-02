@@ -73,7 +73,7 @@
 .orders-layout .order-modal form{display:flex;min-height:0;flex:1;flex-direction:column}
 .orders-layout .order-create-body{flex:1;overflow-y:auto;padding:8px 20px 12px}
 .orders-layout .order-create-grid{display:grid;gap:7px 10px}
-.orders-layout .order-create-top{grid-template-columns:minmax(0,.82fr) minmax(0,1.22fr) minmax(0,1.28fr);margin-bottom:7px}
+.orders-layout .order-create-top{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:7px}
 .orders-layout .order-create-middle{grid-template-columns:minmax(0,1.5fr) minmax(58px,.45fr) minmax(0,1fr)}
 .orders-layout .order-field{display:flex;min-width:0;flex-direction:column;gap:3px}
 .orders-layout .order-field label{color:#907b81;font-size:7.5px;font-weight:400;line-height:1.3}
@@ -149,6 +149,10 @@
 .orders-layout .order-detail-bom li{display:flex;justify-content:space-between;gap:10px}
 .orders-layout .order-detail-total{display:flex;align-items:center;justify-content:space-between;margin:21px 0 0;font-size:8px}
 .orders-layout .order-detail-total strong{color:#d34f7c;font-size:16px}
+.orders-layout .order-detail-balance{display:grid;gap:8px;margin-top:10px;font-size:8px}
+.orders-layout .order-detail-balance div{display:flex;justify-content:space-between;gap:10px}
+.orders-layout .order-detail-balance strong{font-weight:600}
+.orders-layout .order-detail-balance div:last-child strong{color:#d34f7c}
 .orders-layout .order-detail-body>.badge{min-width:50px;font-size:7px}
 .orders-layout .order-detail-foot{justify-content:space-between;padding-top:15px;margin-top:auto;border-top:0}
 .orders-layout .order-detail-foot>div{display:flex;gap:8px}
@@ -160,7 +164,6 @@
   .orders-layout .order-create-modal,.orders-layout .order-material-modal,.orders-layout .order-detail-modal{max-width:100%}
   .orders-layout .order-create-body,.orders-layout .order-material-body,.orders-layout .order-detail-body{padding-right:16px;padding-left:16px}
   .orders-layout .order-create-top{grid-template-columns:1fr 1fr}
-  .orders-layout .order-create-top .order-field:nth-child(3){grid-column:1/3}
   .orders-layout .order-create-middle{grid-template-columns:minmax(0,1fr) 70px}
   .orders-layout .order-create-middle .order-field-product{grid-column:1/3}
   .orders-layout .order-field-notes{grid-column:1/3}
@@ -269,6 +272,7 @@
 .orders-layout .order-detail-bom ul{gap:8px;font-size:12px}
 .orders-layout .order-detail-total{margin-top:18px;font-size:13px}
 .orders-layout .order-detail-total strong{font-size:20px}
+.orders-layout .order-detail-balance{gap:10px;margin-top:12px;font-size:13px}
 .orders-layout .order-detail-body>.badge{min-width:0;font-size:11px}
 .orders-layout .order-detail-foot{padding-top:16px}
 .orders-layout .order-detail-foot .btn{min-height:40px;font-size:13px}

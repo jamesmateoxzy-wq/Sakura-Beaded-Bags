@@ -181,19 +181,45 @@
     return '<div class="rep-chart-axis"><span>' + escapeHtml(formatMoney(max / 100)) + '</span><span>' +
       escapeHtml(formatMoney(max / 200)) + '</span><span>₱0</span></div>';
   }
+  function tooltipPeriod(item) {
+    const month = /^([0-9]{4})-([0-9]{2})$/.exec(item.key);
+    return month
+      ? new Date(Number(month[1]), Number(month[2]) - 1, 1).toLocaleDateString('en-PH', {
+        month: 'long', year: 'numeric'
+      })
+      : item.key;
+  }
+  function tooltipPeriodAttributes(item) {
+    const period = tooltipPeriod(item);
+    const label = /^\d{4}-\d{2}$/.test(item.key) ? 'Month' : 'Period';
+    return ' data-chart-tooltip data-tooltip-period-label="' + label + '" data-tooltip-period="' +
+      escapeHtml(period) + '" tabindex="0"';
+  }
   function graphBars(points, max, compare) {
     return '<div class="rep-chart-plot">' + points.map(item => {
       const salesPercent = Math.max(0, Math.min(100, item.revenue / max * 100));
       const costPercent = Math.max(0, Math.min(100, item.expenses / max * 100));
-      if (!compare) return '<div class="rep-chart-column"><div class="rep-sales-track">' +
-        '<div class="rep-sales-bar" style="height:' + salesPercent.toFixed(2) + '%" title="' +
-        escapeHtml(formatMoney(item.revenue / 100)) + '"></div></div><span class="rep-chart-label">' +
+      const period = tooltipPeriod(item);
+      if (!compare) {
+        const sales = formatMoney(item.revenue / 100);
+        const ariaLabel = escapeHtml(period + ' sales: ' + sales);
+        return '<div class="rep-chart-column"><div class="rep-sales-track">' +
+        '<div class="rep-sales-bar" style="height:' + salesPercent.toFixed(2) + '%"' +
+        tooltipPeriodAttributes(item) + ' data-tooltip-series="Sales" data-tooltip-value="' +
+        escapeHtml(sales) + '" aria-label="' + ariaLabel + '"></div></div><span class="rep-chart-label">' +
         escapeHtml(item.label) + '</span></div>';
+      }
+      const revenue = formatMoney(item.revenue / 100);
+      const expenses = formatMoney(item.expenses / 100);
+      const ariaLabel = escapeHtml(period + '; Revenue: ' + revenue + '; Expenses: ' + expenses);
       return '<div class="rep-chart-column"><div class="rep-compare-track">' +
-        '<div class="rep-compare-bar rep-revenue-bar" style="height:' + salesPercent.toFixed(2) + '%" title="Sales ' +
-        escapeHtml(formatMoney(item.revenue / 100)) + '"></div>' +
-        '<div class="rep-compare-bar rep-expense-bar" style="height:' + costPercent.toFixed(2) + '%" title="Expenses ' +
-        escapeHtml(formatMoney(item.expenses / 100)) + '"></div></div><span class="rep-chart-label">' +
+        '<div class="rep-compare-bar rep-revenue-bar" style="height:' + salesPercent.toFixed(2) + '%"' +
+        tooltipPeriodAttributes(item) + ' data-tooltip-revenue="' + escapeHtml(revenue) +
+        '" data-tooltip-expenses="' + escapeHtml(expenses) + '" aria-label="' + ariaLabel + '"></div>' +
+        '<div class="rep-compare-bar rep-expense-bar" style="height:' + costPercent.toFixed(2) + '%"' +
+        tooltipPeriodAttributes(item) + ' data-tooltip-revenue="' + escapeHtml(revenue) +
+        '" data-tooltip-expenses="' + escapeHtml(expenses) + '" aria-label="' + ariaLabel + '"></div>' +
+        '</div><span class="rep-chart-label">' +
         escapeHtml(item.label) + '</span></div>';
     }).join('') + '</div>';
   }

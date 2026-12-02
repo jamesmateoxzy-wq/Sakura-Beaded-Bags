@@ -10,6 +10,7 @@
   var ready = false;
   var busy = false;
   var materials = [];
+  var pendingRemoval = null;
   var history = [];
   var stockInCount = 0;
   var expanded = false;
@@ -21,7 +22,7 @@
   }
   function money(v) { return '₱' + Number(v || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function moneyWhole(v) { return '₱' + Number(v || 0).toLocaleString('en-PH', { maximumFractionDigits: 0 }); }
-  function notify(s) { if (window.Sakura && Sakura.toast) Sakura.toast(s); }
+  function notify(s, type) { if (window.Sakura && Sakura.toast) Sakura.toast(s, type); }
   function open(id) { if (window.Sakura) Sakura.openModal(id); }
   function close(id) { if (window.Sakura) Sakura.closeModal(id); }
   function err(id, msg) { $(id).textContent = msg || ''; $(id).hidden = !msg; }
@@ -150,23 +151,60 @@
     $('invAdjustBalance').textContent = m ? m.stock + ' ' + m.unit : '—';
   }
   $('invSearch').addEventListener('input',render);
-  $('invRows').addEventListener('click',async function(e) {
+  $('invRows').addEventListener('click',function(e) {
     var button=e.target.closest('[data-remove-material]');
     if(!button||busy)return;
     var selected=material(button.dataset.removeMaterial);
     if(!selected)return;
-    if(!window.confirm('Remove '+selected.name+' from active inventory? Product recipes, order history and inventory movements will be preserved.'))return;
-    busy=true;toggleButtons();
+    pendingRemoval=selected;
+    $('invRemoveName').textContent=selected.name;
+    $('invRemoveStock').textContent=Number(selected.stock).toLocaleString('en-PH',{maximumFractionDigits:2});
+    $('invRemoveUnit').textContent=selected.unit;
+    $('invRemoveId').textContent=selected.id;
+    err('invRemoveError','');
+    $('invRemoveConfirm').disabled=false;
+    $('invRemoveConfirmLabel').textContent='Confirm Remove';
+    open('invRemoveModal');
+  });
+  $('invRemoveCancel').addEventListener('click',function() { if(!busy)pendingRemoval=null; });
+  $('invRemoveClose').addEventListener('click',function() { if(!busy)pendingRemoval=null; });
+  $('invRemoveForm').addEventListener('submit',async function(e) {
+    e.preventDefault();
+    if(busy||!pendingRemoval)return;
+    var selectedId=pendingRemoval.id;
     var removed=false;
+    busy=true;
+    toggleButtons();
+    $('invRemoveConfirm').disabled=true;
+    $('invRemoveCancel').disabled=true;
+    $('invRemoveClose').disabled=true;
+    $('invRemoveConfirmLabel').textContent='Removing…';
+    err('invRemoveError','');
     try {
-      var result=await request({action:'remove_material',id:selected.id});
+      var result=await request({action:'remove_material',id:selectedId});
       removed=true;
       await reload();
-      notify(result.message||'Material removed from active inventory.');
+      pendingRemoval=null;
+      close('invRemoveModal');
+      notify(result.message||'Material successfully removed from active inventory.','success');
     } catch(error) {
-      notify(removed?'Material was removed, but the list could not refresh: '+error.message:'Could not remove material: '+error.message);
+      if(removed) {
+        materials=materials.filter(function(m) { return m.id!==selectedId; });
+        pendingRemoval=null;
+        close('invRemoveModal');
+        notify('Material was removed, but inventory could not refresh. Please refresh the page.','error');
+      } else {
+        err('invRemoveError',error.message||'Unable to remove material. Please try again.');
+        notify('Unable to remove material. Please try again.','error');
+      }
     } finally {
-      busy=false;render();toggleButtons();
+      busy=false;
+      $('invRemoveConfirm').disabled=!pendingRemoval;
+      $('invRemoveCancel').disabled=false;
+      $('invRemoveClose').disabled=false;
+      $('invRemoveConfirmLabel').textContent='Confirm Remove';
+      render();
+      toggleButtons();
     }
   });
   $('invHistoryToggle').addEventListener('click',function() {expanded=!expanded; render();});
